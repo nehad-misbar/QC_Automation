@@ -247,6 +247,20 @@ public class Downloads {
         }
     }
 
+    /**
+     * Cells of row {@code row} of the first sheet of {@code xlsx}: column letter → text, in column order
+     * (empty cells left out). For checking the rows of an export against the grid.
+     */
+    public static java.util.Map<String, String> xlsxRowCells(java.nio.file.Path xlsx, int row) {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(xlsx.toFile())) {
+            String sheet = new String(zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            return new java.util.LinkedHashMap<>(headerColumns(sheet, row, sharedStrings(zip)));
+        } catch (java.io.IOException | NullPointerException e) {
+            throw new IllegalStateException("Cannot read row " + row + " of " + xlsx, e);
+        }
+    }
+
     /** Column letter → header text of row {@code headerRow} (shared, inline or "str" cells), in column order. */
     private static java.util.Map<String, String> headerColumns(String sheet, int headerRow, java.util.List<String> shared) {
         java.util.Map<String, String> headers = new java.util.TreeMap<>(java.util.Comparator.comparingInt(Downloads::columnIndex));
@@ -267,7 +281,11 @@ public class Downloads {
             String text;
             java.util.regex.Matcher v = java.util.regex.Pattern.compile("(?s)<v>(.*?)</v>").matcher(body);
             if (attrs.contains("t=\"s\"") && v.find()) {
-                text = shared.get(Integer.parseInt(v.group(1).trim()));
+                // A shared-string cell can have an empty value: "تصدير" of «معالجة فروقات التحويلات»
+                // writes <c r="B2" t="s"><v></v></c> for the header of the check box column, which
+                // threw NumberFormatException: For input string: "" (run 2026-12-10 19:20).
+                String index = v.group(1).trim();
+                text = index.isEmpty() ? "" : shared.get(Integer.parseInt(index));
             } else if (attrs.contains("t=\"inlineStr\"")) {
                 text = body.replaceAll("<[^>]+>", "");
             } else {

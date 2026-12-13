@@ -1423,6 +1423,45 @@ public abstract class PurchasingDocumentPage extends BasePage {
         return false;
     }
 
+    /**
+     * Document numbers of EVERY row of the open dialog: its pages are gone through with "Next" (at most
+     * {@code maxPages}); nothing is selected. [] when the dialog shows no row (after 20 s).
+     */
+    public List<String> dialogNumbersOnAllPages(int maxPages) {
+        List<String> all = new ArrayList<>();
+        for (int pageNo = 1; pageNo <= maxPages; pageNo++) {
+            if (!waitForDialogToShow(null, Duration.ofSeconds(20))) {
+                break;
+            }
+            if (pageNo == 1) {
+                waitForDialogRowsToSettle();
+            }
+            List<String> shown = dialogRowNumbers();
+            shown.stream().filter(n -> !all.contains(n)).forEach(all::add);
+            List<WebElement> next = openDialogWithRadios(driver).findElements(By.xpath(
+                    ".//button[@aria-label='Next'][not(@disabled)][not(@aria-disabled='true')]"));
+            if (next.isEmpty() || !next.get(0).isDisplayed()) {
+                break;
+            }
+            ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'}); arguments[0].click();", next.get(0));
+            waitForDialogRowsToChange(shown.toString());
+        }
+        log.info("The dialog shows {} row(s): {}", all.size(), all);
+        return all;
+    }
+
+    /**
+     * Total of the open dialog's pager ("عرض 1 - 10 / 16" → 16); -1 when it shows none (e.g. no row).
+     */
+    public int openDialogTotal() {
+        Object text = ((JavascriptExecutor) driver).executeScript(
+                "const d=[...document.querySelectorAll('[role=\"dialog\"]')].filter(e=>e.getClientRects().length>0).pop();"
+                        + "return d ? d.innerText.replace(/\\s+/g,' ') : '';");
+        java.util.regex.Matcher pager = java.util.regex.Pattern.compile("\\d+\\s*-\\s*\\d+\\s*/\\s*(\\d+)")
+                .matcher(text == null ? "" : text.toString());
+        return pager.find() ? Integer.parseInt(pager.group(1)) : -1;
+    }
+
     /** Text the dialogs show while their grid loads. */
     private static final String LOADING_TEXT = "جاري التحميل";
 
@@ -1482,8 +1521,15 @@ public abstract class PurchasingDocumentPage extends BasePage {
         }
     }
 
-    /** Document number (e.g. SI2611-000217) shown anywhere in dialog row {@code index}; "" when none. */
-    private static final java.util.regex.Pattern DOCUMENT_NUMBER = java.util.regex.Pattern.compile("[A-Z]{2,4}\\d{4}-\\d{6}");
+    /**
+     * Document number shown anywhere in dialog row {@code index}; "" when none. Also numbers with a
+     * branch code after yyMM (QC run 2026-11-29 17:14: IA2608T0-000006, like RO2611T74-000003 and
+     * DO2608T10-000001): the old pattern ([A-Z]{2,4}\\d{4}-\\d{6}) did not match them, so the dialog
+     * of "انزال من" → "الرقم" looked empty and the document was never found.
+     * Also numbers with a dash after the letters (QC run 2026-12-07 20:12: TR-2026-000036, "طلب التحويل"
+     * in "تحويل مخزني على طلب"): the dialog looked empty and the approved request was never found.
+     */
+    private static final java.util.regex.Pattern DOCUMENT_NUMBER = java.util.regex.Pattern.compile("[A-Z]{2,6}-?\\d{4}[A-Z0-9]*-\\d{3,}");
 
     private String documentNumberOfDialogRow(WebElement dialog, String index) {
         StringBuilder text = new StringBuilder();
@@ -1842,7 +1888,16 @@ public abstract class PurchasingDocumentPage extends BasePage {
                     // by script three times and stayed empty, while typing it by hand worked.
                     // From the 2nd attempt the value is typed into the editor itself.
                     log.info("Line {} {}: typing the value (attempt {}/3).", row + 1, colId, attempt);
-                    input.sendKeys(Keys.chord(Keys.CONTROL, "a"));
+                    // Typed only when the focus is really in THIS editor, and the old value is
+                    // selected by script: QC run 2026-11-29 17:25, Ctrl+A and the value ("a10")
+                    // reached the item-code cell and opened "البحث عن صنف".
+                    boolean focused = Boolean.TRUE.equals(((JavascriptExecutor) driver).executeScript(
+                            "const i=arguments[0]; i.focus(); i.select && i.select(); return document.activeElement===i;", input));
+                    if (!focused) {
+                        log.warn("Editor of {} on line {} does not have the focus → not typed (attempt {}/3).", colId, row + 1, attempt);
+                        stopCellEditing();
+                        continue;
+                    }
                     input.sendKeys(value);
                 }
                 input.sendKeys(Keys.ENTER);
@@ -2137,13 +2192,21 @@ public abstract class PurchasingDocumentPage extends BasePage {
                 bringCellIntoView(element);
                 element = driver.findElement(cell);
                 switch (attempt) {
-                    case 2 -> new Actions(driver).doubleClick(element).perform();
-                    // Keyboard, without a pointer click: the last lines can sit
-                    // under the sticky bar at the bottom of the form, which takes
-                    // the click (QC, 2026-11-01, line 4: "click intercepted").
-                    // F2 only: in these grids Enter on a focused cell moves to
-                    // the NEXT cell and edits that one (checked by hand).
-                    default -> focusCellAndPress(element, Keys.F2);
+                    // A real double click on the cell first, as by hand. QC run 2026-11-29 17:25
+                    // (supply order from IA2608T0-000006): F2 went to the cell the GRID had in focus
+                    // (not the one focused by script), so line 2's "رمز الصنف" was edited instead
+                    // of its cost: "البحث عن صنف" opened with "a10", "لايوجد صنف", and the line got
+                    // another item. bringCellIntoView keeps the cell above the sticky bar.
+                    case 1 -> new Actions(driver).doubleClick(element).perform();
+                    case 2 -> ((JavascriptExecutor) driver).executeScript(
+                            "arguments[0].dispatchEvent(new MouseEvent('dblclick', {bubbles:true, cancelable:true, view:window}));",
+                            element);
+                    // Keyboard last, and only after a real click gave the grid's focus to THIS cell
+                    // (F2 only: Enter on a focused cell moves to the NEXT cell and edits that one).
+                    default -> {
+                        new Actions(driver).click(element).perform();
+                        new Actions(driver).sendKeys(Keys.F2).perform();
+                    }
                 }
             } catch (StaleElementReferenceException | ElementClickInterceptedException e) {
                 log.warn("Cell of {} re-rendered or covered (attempt {}/3): {}.",
@@ -2384,38 +2447,27 @@ public abstract class PurchasingDocumentPage extends BasePage {
         }
     }
 
-    /** "طباعة" in the print preview (opens Chrome's own print dialog). */
+    /**
+     * "طباعة" in the print preview. The browser's print() is replaced by a recorder first
+     * ({@link com.erp.automation.ui.BrowserPrint}): Chrome's print dialog is not opened, so the
+     * click returns (it hung mvn runs, 2026-12-03) and nothing is sent to a printer.
+     */
     public void printFromPreview() {
+        com.erp.automation.ui.BrowserPrint.intercept(driver);
         ui.clickWhenReady(PREVIEW_PRINT_BUTTON);
     }
 
     /**
-     * Chrome's own print dialog (opened by {@link #printFromPreview()}) is
-     * outside the page, so Selenium cannot see it. As on orders, it waits for
-     * the dialog to load and presses Enter, which clicks its "Print" button
-     * and sends the page to the printer chosen there (QC machine's default
-     * printer, or "Save as PDF" if that is the default).
-     * Needs a visible (not headless) browser and the focus on its window.
+     * Checks that "طباعة" of the preview asked the browser to print (see {@link #printFromPreview()}).
+     * Replaces the old {@code java.awt.Robot} + Enter on Chrome's dialog, which needed the keyboard focus
+     * on Chrome and hung Maven runs. The {@code throws} clause is kept for the existing callers.
+     *
+     * @throws AssertionError when no print was requested within 10 s
      */
     public void confirmChromePrintDialog() throws java.awt.AWTException {
-        java.awt.Robot robot = new java.awt.Robot();
-        robot.delay(3000); // Chrome print preview loads
-        robot.keyPress(java.awt.event.KeyEvent.VK_ENTER);
-        robot.keyRelease(java.awt.event.KeyEvent.VK_ENTER);
-        robot.delay(2000); // dialog closes and the job is sent
-        log.info("Chrome print dialog confirmed (Enter).");
-
-        // QC 2026-11-12 (SQ print, mvn run 12:47): the dialog stayed open after Enter
-        // (the key did not reach it). Chrome's print dialog blocks the page, so the
-        // next step waited 30 s for the form and even the failure screenshot was
-        // lost. If the page does not answer, the dialog is closed with Escape.
-        for (int attempt = 1; attempt <= 3 && !pageResponds(Duration.ofSeconds(5)); attempt++) {
-            log.warn("The page does not respond after printing: Chrome's print dialog is still open "
-                    + "→ Escape (attempt {}/3).", attempt);
-            robot.keyPress(java.awt.event.KeyEvent.VK_ESCAPE);
-            robot.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE);
-            robot.delay(1500);
-        }
+        List<java.util.Map<String, Object>> requests =
+                com.erp.automation.ui.BrowserPrint.waitForPrintRequest(driver, Duration.ofSeconds(10));
+        log.info("Print requested by the preview (Chrome's dialog not opened): {}", requests);
     }
 
     /** True when the page answers a script within {@code timeout} (no blocking print dialog). */
@@ -2855,10 +2907,19 @@ public abstract class PurchasingDocumentPage extends BasePage {
         }
     }
 
-    /** Closes "تفاصيل المرفق" with "إلغاء". */
+    /**
+     * Closes "تفاصيل المرفق" with "إلغاء".
+     *
+     * <p>Run 2026-12-03 16:03 (إشعارات اوامر الاستلام, userCanDeleteAttachmentsFromViewMode): after
+     * deleting 9 rows the dialog shrank, and the click landed at the button's old place (y 508,
+     * button at y 613) on the overlay → ElementClickInterceptedException. Clicked through
+     * {@code ui.clickWhenReady}: waits until the button is clickable and retries a covered click
+     * (it also closes the "تثبيت Primex ERP" pop-up).</p>
+     */
     public void closeAttachments() {
-        WebElement dialog = driver.findElement(ATTACHMENTS_DIALOG);
-        dialog.findElement(By.xpath(".//button[normalize-space()='إلغاء']")).click();
+        new WebDriverWait(driver, WAIT).until(ExpectedConditions.visibilityOfElementLocated(ATTACHMENTS_DIALOG));
+        ui.clickWhenReady(By.xpath("//*[@role='dialog' and @data-state='open'][.//h2[normalize-space()='تفاصيل المرفق']]"
+                + "//button[normalize-space()='إلغاء']"));
         new WebDriverWait(driver, WAIT).until(ExpectedConditions.invisibilityOfElementLocated(ATTACHMENTS_DIALOG));
     }
 

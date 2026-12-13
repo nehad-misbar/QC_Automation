@@ -1,0 +1,79 @@
+# Runs the tests of the screens selected in the desktop app (test-runner-app).
+# The app starts it through the GitHub API; it can also be started by hand from the
+# Actions tab ("Run workflow") with e.g. classes = com.erp.tests.LoginTest|تسجيل الدخول
+name: Run selected tests
+run-name: "${{ inputs.title }} [${{ inputs.request_id }}]"
+
+on:
+  workflow_dispatch:
+    inputs:
+      classes:
+        description: "Screens: test class|page name, separated by ;"
+        required: true
+        type: string
+      title:
+        description: "Title of the run (set by the app)"
+        required: false
+        default: "تشغيل يدوي"
+        type: string
+      request_id:
+        description: "Set by the app to find this run"
+        required: false
+        default: manual
+        type: string
+
+# One run at a time: every run signs in with the same QC account, and a second sign-in
+# ends the first session ("يوجد جلسة نشطة لهذا الحساب"). A new run waits for the current one.
+concurrency:
+  group: qc-tests
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: الاختبارات
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - name: تحميل المشروع
+        uses: actions/checkout@v4
+
+      - name: تجهيز Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # Chrome is already on the runner. Xvfb gives it a 1920x1080 screen, so the tests run
+      # with a normal (not headless) browser, as on a computer.
+      - name: تجهيز الشاشة الافتراضية والخطوط العربية
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb fonts-noto-core fonts-noto-ui-core
+
+      - name: تجهيز الشاشات المحددة
+        env:
+          CLASSES: ${{ inputs.classes }}
+        run: python3 .github/scripts/make_suite.py
+
+      - name: تجميع المشروع
+        run: mvn -B -ntp test-compile
+
+      - name: تشغيل الاختبارات
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" mvn -B -ntp test
+
+      - name: رفع التقرير
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            test-output/
+            target/surefire-reports/testng-results.xml
+          retention-days: 30
+          if-no-files-found: warn

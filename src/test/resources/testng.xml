@@ -99,4 +99,122 @@
             <class name="com.erp.tests.sales.PriceChangeRequestTest"/>
         </classes>
     </test>
+
+    <!-- ===== المخزون (Inventory) =====
+         Test classes live in com.erp.tests.inventory, pages in com.erp.automation.pages.inventory.
+         One <test> per page, in the order of the "المخزون → العمليات" menu. -->
+
+    <test name="بضاعة اول مدة">
+        <classes>
+            <class name="com.erp.tests.inventory.OpeningBalanceTest"/>
+        </classes>
+    </test>
+
+    <test name="أمر التوريد">
+        <classes>
+            <class name="com.erp.tests.inventory.SupplyOrderTest"/>
+        </classes>
+    </test>
+
+    <test name="أمر الصرف">
+        <classes>
+            <class name="com.erp.tests.inventory.ExchangeOrderTest"/>
+        </classes>
+    </test>
+
+    <test name="أمر الاستلام">
+        <classes>
+            <class name="com.erp.tests.inventory.ReceiveOrderTest"/>
+        </classes>
+    </test>
+
+    <test name="إشعارات اوامر الاستلام">
+        <classes>
+            <class name="com.erp.tests.inventory.ReceivedNotificationTest"/>
+        </classes>
+    </test>
+
+    <test name="أمر التسليم">
+        <classes>
+            <class name="com.erp.tests.inventory.DeliverOrderTest"/>
+        </classes>
+    </test>
+
+    <test name="التحويل المخزني المباشر">
+        <classes>
+            <class name="com.erp.tests.inventory.DirectTransferTest"/>
+        </classes>
+    </test>
+
+    <test name="طلب التحويل">
+        <classes>
+            <class name="com.erp.tests.inventory.TransferRequestTest"/>
+        </classes>
+    </test>
+
+    <test name="تحويل مخزني على طلب">
+        <classes>
+            <class name="com.erp.tests.inventory.StockTransferTest"/>
+        </classes>
+    </test>
+
+    <test name="استلام التحويل">
+        <classes>
+            <class name="com.erp.tests.inventory.TransferReceiptTest"/>
+        </classes>
+    </test>
+
+    <test name="معالجة فروقات التحويلات">
+        <classes>
+            <class name="com.erp.tests.inventory.TransferDifferencesTest"/>
+        </classes>
+    </test>
+
+    <test name="الجرد الأولي">
+        <classes>
+            <class name="com.erp.tests.inventory.InitialInventoryTest"/>
+        </classes>
+    </test>
+
+    <test name="جرد الأصناف">
+        <classes>
+            <class name="com.erp.tests.inventory.InventoryCountTest"/>
+        </classes>
+    </test>
+
+    <test name="التسوية المخزنية">
+        <classes>
+            <class name="com.erp.tests.inventory.InventoryAdjustmentTest"/>
+        </classes>
+    </test>
+
+    <test name="طلبات التوالف">
+        <classes>
+            <class name="com.erp.tests.inventory.ScrapRequestTest"/>
+        </classes>
+    </test>
+
+    <test name="اوامر التوالف">
+        <classes>
+            <class name="com.erp.tests.inventory.ScrapOrderTest"/>
+        </classes>
+    </test>
+
+    <test name="التجميع">
+        <classes>
+            <class name="com.erp.tests.inventory.AssemblyTest"/>
+        </classes>
+    </test>
+
+    <test name="التفكيك">
+        <classes>
+            <class name="com.erp.tests.inventory.DisassemblyTest"/>
+        </classes>
+    </test>
+
+    <test name="أمر الإصلاح">
+        <classes>
+            <class name="com.erp.tests.inventory.RepairOrderTest"/>
+        </classes>
+    </test>
 </suite>

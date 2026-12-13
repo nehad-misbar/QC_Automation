@@ -68,7 +68,11 @@ public class DocumentForm extends BasePage {
         }
 
         public boolean isError() {
-            return ERROR_TITLE.equals(title) || fullText().startsWith(ERROR_TITLE);
+            return ERROR_TITLE.equals(title) || fullText().startsWith(ERROR_TITLE)
+                    // QC run 2026-11-30 13:04 (أمر الصرف): the refusal "خطأ / لايمكن اتمام العملية هناك
+                    // حركات لاحقة للأصناف: …" was read before its title rendered, taken for a success,
+                    // and the test waited 20 s for view mode without the message.
+                    || fullText().contains("لايمكن اتمام العملية") || fullText().contains("لا يمكن اتمام العملية");
         }
 
         /**

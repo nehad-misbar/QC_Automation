@@ -194,7 +194,26 @@ public class TestListener implements ITestListener, IConfigurationListener {
             java.util.Map.entry("SalesInvoiceTest", "فواتير المبيعات"),
             java.util.Map.entry("SalesReturnTest", "مردود المبيعات"),
             java.util.Map.entry("PricingTest", "التسعير"),
-            java.util.Map.entry("PriceChangeRequestTest", "طلبات تعديل الأسعار"));
+            java.util.Map.entry("PriceChangeRequestTest", "طلبات تعديل الأسعار"),
+            java.util.Map.entry("OpeningBalanceTest", "بضاعة اول مدة"),
+            java.util.Map.entry("SupplyOrderTest", "أمر التوريد"),
+            java.util.Map.entry("ExchangeOrderTest", "أمر الصرف"),
+            java.util.Map.entry("ReceiveOrderTest", "أمر الاستلام"),
+            java.util.Map.entry("ReceivedNotificationTest", "إشعارات اوامر الاستلام"),
+            java.util.Map.entry("DeliverOrderTest", "أمر التسليم"),
+            java.util.Map.entry("DirectTransferTest", "التحويل المخزني المباشر"),
+            java.util.Map.entry("TransferRequestTest", "طلب التحويل"),
+            java.util.Map.entry("StockTransferTest", "تحويل مخزني على طلب"),
+            java.util.Map.entry("TransferReceiptTest", "استلام التحويل"),
+            java.util.Map.entry("TransferDifferencesTest", "معالجة فروقات التحويلات"),
+            java.util.Map.entry("InitialInventoryTest", "الجرد الأولي"),
+            java.util.Map.entry("InventoryCountTest", "جرد الأصناف"),
+            java.util.Map.entry("InventoryAdjustmentTest", "التسوية المخزنية"),
+            java.util.Map.entry("ScrapRequestTest", "طلبات التوالف"),
+            java.util.Map.entry("ScrapOrderTest", "اوامر التوالف"),
+            java.util.Map.entry("AssemblyTest", "التجميع"),
+            java.util.Map.entry("DisassemblyTest", "التفكيك"),
+            java.util.Map.entry("RepairOrderTest", "أمر الإصلاح"));
 
     /** Page title of the test's class; the class name when it is not in {@link #PAGE_NAMES}. */
     private static String pageName(ITestResult result) {

@@ -1,0 +1,253 @@
+{
+  "_comment": "Sidebar of the ERP (Primex) shown by the desktop app: module -> group -> screen. testClass links a screen to its TestNG class (screens without testClass are shown greyed). The app reads this file from the repository when signed in, so editing it here is enough: no new exe needed. A screen with its own \"screens\" list is a sub-group (e.g. التحويل المخزني).",
+  "modules": [
+    {
+      "label": "عام",
+      "groups": [
+        {
+          "label": "",
+          "screens": [
+            {
+              "label": "تسجيل الدخول",
+              "testClass": "com.erp.tests.LoginTest"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "المشتريات",
+      "groups": [
+        {
+          "label": "العمليات",
+          "screens": [
+            {
+              "label": "طلبات الشراء",
+              "testClass": "com.erp.tests.purchasing.PurchaseRequisitionTest"
+            },
+            {
+              "label": "عروض الاسعار",
+              "testid": "purchase-price-offers",
+              "testClass": "com.erp.tests.purchasing.QuotationTest"
+            },
+            {
+              "label": "اوامر الشراء",
+              "testid": "purchase-orders",
+              "testClass": "com.erp.tests.purchasing.PurchaseOrderTest"
+            },
+            {
+              "label": "فواتير المشتريات المحلية",
+              "testid": "purchase-invoice-local",
+              "testClass": "com.erp.tests.purchasing.LocalPurchaseInvoiceTest"
+            },
+            {
+              "label": "فواتير المشتريات الخارجية",
+              "testid": "purchase-invoice-foreign",
+              "testClass": "com.erp.tests.purchasing.ForeignPurchaseInvoiceTest"
+            },
+            {
+              "label": "فواتير مردود المشتريات",
+              "testid": "purchase-invoice-return",
+              "testClass": "com.erp.tests.purchasing.PurchaseInvoiceReturnTest"
+            },
+            {
+              "label": "معالجة الكمية المجانية",
+              "testid": "purchase-process-free-qty",
+              "testClass": "com.erp.tests.purchasing.FreeQuantityProcessingTest"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "المبيعات",
+      "groups": [
+        {
+          "label": "التهيئة",
+          "testid": "sales-preparation",
+          "screens": []
+        },
+        {
+          "label": "المدخلات",
+          "testid": "sales-inputs",
+          "screens": []
+        },
+        {
+          "label": "العمليات",
+          "testid": "sales-operations",
+          "screens": [
+            {
+              "label": "عرض السعر",
+              "testid": "sales-price-quotations",
+              "testClass": "com.erp.tests.sales.SalesQuotationTest"
+            },
+            {
+              "label": "أمر البيع",
+              "testid": "sales-sales-orders",
+              "testClass": "com.erp.tests.sales.SalesOrderTest"
+            },
+            {
+              "label": "فواتير المبيعات",
+              "testid": "sales-invoices",
+              "testClass": "com.erp.tests.sales.SalesInvoiceTest"
+            },
+            {
+              "label": "مردود المبيعات",
+              "testid": "sales-sales-return",
+              "testClass": "com.erp.tests.sales.SalesReturnTest"
+            },
+            {
+              "label": "التسعير",
+              "testid": "sales-sale-price-operation",
+              "testClass": "com.erp.tests.sales.PricingTest"
+            },
+            {
+              "label": "طلبات تعديل الأسعار",
+              "testid": "sales-sale-price-operation-request",
+              "testClass": "com.erp.tests.sales.PriceChangeRequestTest"
+            }
+          ]
+        },
+        {
+          "label": "تقارير",
+          "testid": "sales-reports",
+          "screens": []
+        }
+      ]
+    },
+    {
+      "label": "المخزون",
+      "groups": [
+        {
+          "label": "التهيئة",
+          "testid": "inventory-preparation",
+          "screens": []
+        },
+        {
+          "label": "المدخلات",
+          "testid": "inventory-inputs",
+          "screens": []
+        },
+        {
+          "label": "العمليات",
+          "testid": "inventory-operations",
+          "screens": [
+            {
+              "label": "بضاعة اول مدة",
+              "testid": "inventory-opening-balance",
+              "testClass": "com.erp.tests.inventory.OpeningBalanceTest"
+            },
+            {
+              "label": "أمر التوريد",
+              "testid": "inventory-supply-orders",
+              "testClass": "com.erp.tests.inventory.SupplyOrderTest"
+            },
+            {
+              "label": "أمر الصرف",
+              "testid": "inventory-exchange-orders",
+              "testClass": "com.erp.tests.inventory.ExchangeOrderTest"
+            },
+            {
+              "label": "أمر الاستلام",
+              "testid": "inventory-recieve-orders",
+              "testClass": "com.erp.tests.inventory.ReceiveOrderTest"
+            },
+            {
+              "label": "إشعارات اوامر الاستلام",
+              "testid": "inventory-received-notification",
+              "testClass": "com.erp.tests.inventory.ReceivedNotificationTest"
+            },
+            {
+              "label": "أمر التسليم",
+              "testid": "inventory-deliver-orders",
+              "testClass": "com.erp.tests.inventory.DeliverOrderTest"
+            },
+            {
+              "label": "التحويل المخزني",
+              "testid": "inventory-transfers",
+              "screens": [
+                {
+                  "label": "التحويل المخزني المباشر",
+                  "testClass": "com.erp.tests.inventory.DirectTransferTest"
+                },
+                {
+                  "label": "طلب التحويل",
+                  "testClass": "com.erp.tests.inventory.TransferRequestTest"
+                },
+                {
+                  "label": "تحويل مخزني على طلب",
+                  "testClass": "com.erp.tests.inventory.StockTransferTest"
+                },
+                {
+                  "label": "استلام التحويل",
+                  "testClass": "com.erp.tests.inventory.TransferReceiptTest"
+                },
+                {
+                  "label": "معالجة فروقات التحويلات",
+                  "testClass": "com.erp.tests.inventory.TransferDifferencesTest"
+                }
+              ]
+            },
+            {
+              "label": "الجرد الأولي",
+              "testid": "inventory-initial-inventory",
+              "testClass": "com.erp.tests.inventory.InitialInventoryTest"
+            },
+            {
+              "label": "جرد الأصناف",
+              "testid": "inventory-inventory-items",
+              "testClass": "com.erp.tests.inventory.InventoryCountTest"
+            },
+            {
+              "label": "التسوية المخزنية",
+              "testid": "inventory-inventory-adjustment",
+              "testClass": "com.erp.tests.inventory.InventoryAdjustmentTest"
+            },
+            {
+              "label": "طلبات التوالف",
+              "testid": "inventory-scrap-requests",
+              "testClass": "com.erp.tests.inventory.ScrapRequestTest"
+            },
+            {
+              "label": "اوامر التوالف",
+              "testid": "inventory-scrap-operations",
+              "testClass": "com.erp.tests.inventory.ScrapOrderTest"
+            },
+            {
+              "label": "التجميع",
+              "testid": "inventory-inventory-assembly",
+              "testClass": "com.erp.tests.inventory.AssemblyTest"
+            },
+            {
+              "label": "التفكيك",
+              "testid": "inventory-inventory-disassembly",
+              "testClass": "com.erp.tests.inventory.DisassemblyTest"
+            },
+            {
+              "label": "أمر الإصلاح",
+              "testid": "inventory-external-repair-orders",
+              "testClass": "com.erp.tests.inventory.RepairOrderTest"
+            },
+            {
+              "label": "اعتمادات تكاليف امر الاستلام"
+            },
+            {
+              "label": "طلب التسوية المخزنية"
+            },
+            {
+              "label": "طلبات التجميع"
+            },
+            {
+              "label": "إعادة الطلب"
+            }
+          ]
+        },
+        {
+          "label": "التقارير",
+          "testid": "inventory-reports",
+          "screens": []
+        }
+      ]
+    }
+  ]
+}

@@ -10516,6 +10516,10 @@ public class PurchaseOrderPage extends BasePage {
                 )
         );
 
+        // mvn runs 2026-12-03: this click opened Chrome's print dialog, which blocks the page,
+        // so the click never returned and the run hung. print() is recorded instead
+        // (no dialog, nothing sent to a printer); clickChromePrintButton() checks it.
+        com.erp.automation.ui.BrowserPrint.intercept(driver);
         printButton.click();
 
         System.out.println(
@@ -10523,19 +10527,17 @@ public class PurchaseOrderPage extends BasePage {
         );
     }
 
+    /**
+     * Checks that the final "طباعة" asked the browser to print. Chrome's dialog is no longer opened
+     * (see {@link #clickFinalPrintPurchaseOrder()}); the old Robot + Enter needed the keyboard focus
+     * on Chrome and hung Maven runs. The {@code throws} clause is kept for the existing callers.
+     */
     public void clickChromePrintButton() throws AWTException {
 
-        Robot robot = new Robot();
-
-        // Give Chrome Print Preview time to load
-        robot.delay(3000);
-
-        // Press Enter to activate the selected Print button
-        robot.keyPress(KeyEvent.VK_ENTER);
-        robot.keyRelease(KeyEvent.VK_ENTER);
+        com.erp.automation.ui.BrowserPrint.waitForPrintRequest(driver, Duration.ofSeconds(10));
 
         System.out.println(
-                "Chrome Print button activated"
+                "Print requested by the Purchase Order preview (Chrome's dialog not opened)."
         );
     }
 

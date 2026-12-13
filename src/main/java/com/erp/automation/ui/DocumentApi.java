@@ -38,6 +38,12 @@ public class DocumentApi {
     private final WebDriver driver;
     private final String resource;
     private final Random random = new Random();
+    /**
+     * The records the screen's list shows, out of all those the API returns (default: all). Set by a
+     * screen whose list sends a filter of its own; see {@link #restrictTo(Predicate, String)}.
+     */
+    private Predicate<Map<String, Object>> listFilter = r -> true;
+    private String listFilterDescription = "";
 
     /**
      * @param resource API resource name as the app spells it,
@@ -52,11 +58,39 @@ public class DocumentApi {
         this.resource = resource;
     }
 
+    /** Tries of one API call when the server answers 429 (too many requests). */
+    private static final int MAX_TRIES = 5;
+
+    /**
+     * Runs {@code call} again while it answers {@code "ERROR: HTTP 429 …"}, waiting the server's
+     * Retry-After (seconds) or 1, 2, 4, 8 s. Run 2026-12-03 13:06 (إشعارات اوامر الاستلام,
+     * userCanFilterListByStatus): one count per group, read back to back, got HTTP 429 and failed
+     * the test although the grouping was right.
+     */
+    private Object withRetryOn429(String what, java.util.function.Supplier<Object> call) {
+        for (int attempt = 1; ; attempt++) {
+            Object result = call.get();
+            if (!(result instanceof String error) || !error.contains("HTTP 429") || attempt == MAX_TRIES) {
+                return result;
+            }
+            java.util.regex.Matcher after = java.util.regex.Pattern.compile("retry-after=(\\d+)").matcher(error);
+            long waitMs = after.find() ? Math.min(30, Long.parseLong(after.group(1))) * 1000L : 1000L << (attempt - 1);
+            org.slf4j.LoggerFactory.getLogger(DocumentApi.class)
+                    .warn("{}: HTTP 429 (too many requests), try {}/{} → again in {} ms.", what, attempt, MAX_TRIES, waitMs);
+            try {
+                Thread.sleep(waitMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return result;
+            }
+        }
+    }
+
     /** All records of the screen, as returned by {@code POST /api/<resource>/filter}. */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> findAll() {
 
-        Object result = ((JavascriptExecutor) driver).executeAsyncScript(
+        Object result = withRetryOn429(resource, () -> ((JavascriptExecutor) driver).executeAsyncScript(
                 "const [resource, take, done] = arguments;"
                         + "const cookie = document.cookie.split(';').map(c => c.trim())"
                         + "  .find(c => c.startsWith('authToken='));"
@@ -72,15 +106,56 @@ public class DocumentApi {
                         + "fetch(api[1] + '/' + resource, {method: 'POST',"
                         + "  headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token},"
                         + "  body: JSON.stringify(body)})"
-                        + ".then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))"
+                        + ".then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status"
+                        + "  + ' retry-after=' + (r.headers.get('Retry-After') || '')))"
                         + ".then(j => done(((j.data || {}).data || {}).data || []))"
                         + ".catch(e => done('ERROR: ' + e));",
-                filterPath(), PAGE_SIZE);
+                filterPath(), PAGE_SIZE));
 
         if (result instanceof String error) {
             throw new IllegalStateException("Reading " + resource + " through the API failed: " + error);
         }
-        return new ArrayList<>((List<Map<String, Object>>) result);
+        List<Map<String, Object>> records = (List<Map<String, Object>>) result;
+        return new ArrayList<>(records.stream().filter(listFilter).toList());
+    }
+
+    /**
+     * Keeps only the records the screen's list shows: from now on {@link #findAll()} (and so
+     * {@link #find}, {@link #count()}, {@link #randomRecord}, {@link #byCode}) returns those matching
+     * {@code shownByList}. For a screen whose list sends a filter of its own in the request body.
+     *
+     * <p>QC 2026-12-08, "تحويل مخزني على طلب": the list asks {@code ShipmentV/filter/3?isDirectTransfer=false}
+     * with {@code transferKind >= 1} and shows 19 transfers; the same call without that filter returns 57
+     * (38 old transfers without "النوع" the list never shows). The list total was compared with 57, and
+     * random documents were looked for among transfers the list cannot open.</p>
+     *
+     * @param description how the list filters, for the logs (e.g. "transferKind >= 1")
+     */
+    public DocumentApi restrictTo(Predicate<Map<String, Object>> shownByList, String description) {
+        this.listFilter = shownByList;
+        this.listFilterDescription = description;
+        org.slf4j.LoggerFactory.getLogger(DocumentApi.class).info("{}: only the records with {} (as the list).",
+                resource, description);
+        return this;
+    }
+
+    /** How the records are filtered as the list does ("" = not filtered). */
+    public String listFilterDescription() {
+        return listFilterDescription;
+    }
+
+    /**
+     * Every record the API returns for the screen, without the list's filter
+     * ({@link #restrictTo(Predicate, String)}). Equal to {@link #findAll()} when no filter is set.
+     */
+    public List<Map<String, Object>> findAllUnfiltered() {
+        Predicate<Map<String, Object>> kept = listFilter;
+        listFilter = r -> true;
+        try {
+            return findAll();
+        } finally {
+            listFilter = kept;
+        }
     }
 
     /**
@@ -88,21 +163,53 @@ public class DocumentApi {
      * page's bearer token; returns the parsed JSON (maps / lists), or throws when it fails.
      */
     public Object getJson(String url) {
-        Object result = ((JavascriptExecutor) driver).executeAsyncScript(
+        Object result = withRetryOn429("GET " + url, () -> ((JavascriptExecutor) driver).executeAsyncScript(
                 "const [url, done] = arguments;"
                         + "const cookie = document.cookie.split(';').map(c => c.trim())"
                         + "  .find(c => c.startsWith('authToken='));"
                         + "if (!cookie) { done('ERROR: no authToken cookie (not logged in?)'); return; }"
                         + "const token = decodeURIComponent(cookie.substring('authToken='.length));"
                         + "fetch(url, {headers: {'Authorization': 'Bearer ' + token}})"
-                        + ".then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))"
+                        + ".then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status"
+                        + "  + ' retry-after=' + (r.headers.get('Retry-After') || '')))"
                         + ".then(j => done({json: j}))"
                         + ".catch(e => done('ERROR: ' + e));",
-                url);
+                url));
         if (result instanceof String error) {
             throw new IllegalStateException("GET " + url + " failed: " + error);
         }
         return ((Map<?, ?>) result).get("json");
+    }
+
+    /**
+     * POST {@code body} (sent as JSON) to {@code url} (an absolute API url) with the page's bearer token;
+     * returns the parsed JSON answer, or throws when it fails. E.g. {@code Item/ItemsAvailableQty}.
+     */
+    public Object postJson(String url, Object body) {
+        Object result = withRetryOn429("POST " + url, () -> ((JavascriptExecutor) driver).executeAsyncScript(
+                "const [url, body, done] = arguments;"
+                        + "const cookie = document.cookie.split(';').map(c => c.trim())"
+                        + "  .find(c => c.startsWith('authToken='));"
+                        + "if (!cookie) { done('ERROR: no authToken cookie (not logged in?)'); return; }"
+                        + "const token = decodeURIComponent(cookie.substring('authToken='.length));"
+                        + "fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json',"
+                        + "  'Authorization': 'Bearer ' + token}, body: JSON.stringify(body)})"
+                        + ".then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status"
+                        + "  + ' retry-after=' + (r.headers.get('Retry-After') || '')))"
+                        + ".then(j => done({json: j}))"
+                        + ".catch(e => done('ERROR: ' + e));",
+                url, body));
+        if (result instanceof String error) {
+            throw new IllegalStateException("POST " + url + " failed: " + error);
+        }
+        return ((Map<?, ?>) result).get("json");
+    }
+
+    /** {@code https://<api host>/api} of the API the page talks to (read from the calls it has made). */
+    public String apiBase() {
+        return apiUrlsUsedByPage("/api/").stream().findFirst()
+                .map(u -> u.substring(0, u.indexOf("/api/") + "/api".length()))
+                .orElseThrow(() -> new IllegalStateException("The page has made no /api/ call yet."));
     }
 
     /**

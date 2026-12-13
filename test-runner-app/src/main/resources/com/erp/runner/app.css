@@ -1,0 +1,56 @@
+.root {
+    -fx-font-family: "Segoe UI", "Tahoma", "Arial";
+    -fx-font-size: 13px;
+    -fx-background-color: #f6f7f9;
+}
+
+.top-bar {
+    -fx-padding: 8 12;
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent #e3e6ea transparent;
+}
+
+.path { -fx-font-family: "Consolas", "Menlo", monospace; -fx-font-size: 12px; }
+.muted { -fx-text-fill: #6b7280; }
+
+.sidebar-pane { -fx-background-color: #ffffff; }
+.pane-title { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #1f2937; }
+
+.sidebar { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.sidebar .tree-cell { -fx-padding: 4 6; -fx-background-color: transparent; }
+.sidebar .tree-cell:hover { -fx-background-color: #f1f5f9; }
+.sidebar .tree-cell:selected { -fx-background-color: #e0ecff; -fx-text-fill: #111827; }
+.sidebar .tree-cell.module { -fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #0f3d74; }
+.sidebar .tree-cell.group { -fx-font-weight: bold; -fx-text-fill: #374151; }
+.sidebar .tree-cell.no-tests { -fx-text-fill: #9ca3af; }
+.sidebar .tree-cell:disabled { -fx-opacity: 0.75; }
+
+.button { -fx-background-radius: 6; -fx-cursor: hand; }
+.button.primary { -fx-background-color: #1d4ed8; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 14; }
+.button.primary:hover { -fx-background-color: #1e40af; }
+.button.danger { -fx-background-color: #dc2626; -fx-text-fill: white; -fx-padding: 8 14; }
+.button.danger:disabled, .button.primary:disabled { -fx-opacity: 0.45; }
+
+.summary {
+    -fx-padding: 8 12;
+    -fx-background-color: #ffffff;
+    -fx-border-color: transparent transparent #e3e6ea transparent;
+}
+.status { -fx-font-weight: bold; -fx-text-fill: #1f2937; }
+.chip { -fx-padding: 3 10; -fx-background-radius: 12; -fx-font-weight: bold; }
+.chip.pass { -fx-background-color: #dcfce7; -fx-text-fill: #166534; }
+.chip.fail { -fx-background-color: #fee2e2; -fx-text-fill: #991b1b; }
+.chip.skip { -fx-background-color: #fef3c7; -fx-text-fill: #92400e; }
+
+.log { -fx-font-family: "Consolas", "Menlo", monospace; -fx-font-size: 12px; }
+
+.user { -fx-font-weight: bold; -fx-text-fill: #1f2937; }
+.device-code {
+    -fx-font-family: "Consolas", "Menlo", monospace;
+    -fx-font-size: 34px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1d4ed8;
+    -fx-padding: 6 18;
+    -fx-background-color: #eef2ff;
+    -fx-background-radius: 8;
+}

@@ -104,11 +104,44 @@ public class DocumentList {
                         .map(e -> e.getText().trim()).distinct().toList());
     }
 
+    /**
+     * Document number of each Kanban card (the first match of {@code number} in the card's text). QC 2026-11-26 (بضاعة اول مدة): the cards were shown, but the number locator only
+     * knew the purchasing / sales prefixes (PO, SQ …), so no "OBO…" number was found.
+     */
+    public List<String> getKanbanCardCodes(java.util.regex.Pattern number) {
+
+        return new WebDriverWait(driver, Duration.ofSeconds(10))
+                .ignoring(StaleElementReferenceException.class)
+                .until(d -> {
+                    List<String> codes = new ArrayList<>();
+                    // Only the FIRST number of each card: it is the card's own number. A card can
+                    // also show its reference document (QC run 2026-11-29 19:08, supply orders: the
+                    // card of RO2608T0-000001 also shows IA2608T0-000006), which is not a list row.
+                    for (WebElement card : d.findElements(kanbanCard)) {
+                        java.util.regex.Matcher m = number.matcher(card.getText());
+                        if (m.find() && !codes.contains(m.group())) {
+                            codes.add(m.group());
+                        }
+                    }
+                    return codes.isEmpty() && d.findElements(kanbanCard).isEmpty() ? null : codes;
+                });
+    }
+
+    /** The Kanban card of {@code code}: its number in span.text-xs / span.font-semibold, otherwise anywhere in the card. */
+    private By cardOf(String code) {
+        By bySpan = By.xpath("//button[.//span[(contains(@class,'text-xs') or contains(@class,'font-semibold'))"
+                + " and normalize-space()='" + code + "']]");
+        if (!driver.findElements(bySpan).isEmpty()) {
+            return bySpan;
+        }
+        return By.xpath("//button[contains(@class,'flex-col') and contains(@class,'rounded-lg')]"
+                + "[.//*[normalize-space()='" + code + "'] or contains(normalize-space(.),'" + code + "')]");
+    }
+
     /** Status shown on the Kanban card of {@code code}. */
     public String getKanbanCardStatus(String code) {
 
-        WebElement card = driver.findElement(By.xpath(
-                "//button[.//span[(contains(@class,'text-xs') or contains(@class,'font-semibold')) and normalize-space()='" + code + "']]"));
+        WebElement card = driver.findElement(cardOf(code));
         return card.findElement(By.xpath(".//span[contains(@class,'rounded-full')]")).getText().trim();
     }
 
@@ -119,8 +152,7 @@ public class DocumentList {
      */
     public void openKanbanCard(String code) {
 
-        By cardLocator = By.xpath("//button[.//span[(contains(@class,'text-xs') or contains(@class,'font-semibold'))"
-                + " and normalize-space()='" + code + "']]");
+        By cardLocator = cardOf(code);
         WebElement card = driver.findElement(cardLocator);
         ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block:'center'});", card);
         new Actions(driver).doubleClick(card).perform();

@@ -1,0 +1,71 @@
+# Builds the desktop app (test-runner-app) for Windows, with Java inside: nothing has to be
+# installed on the computer. Download it from the run's "Artifacts":
+#   PrimexTestRunner-portable.zip  → unzip, open PrimexTestRunner.exe
+#   PrimexTestRunner-*.exe         → installer (Start menu + desktop shortcut), when it could be built
+name: Build desktop app (exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "test-runner-app/**"
+      - ".github/workflows/build-exe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build the app (jar + libraries)
+        run: mvn -B -ntp -f test-runner-app/pom.xml package
+
+      - name: Portable app (exe + Java runtime)
+        shell: pwsh
+        run: |
+          $version = "1.0.${{ github.run_number }}"
+          jpackage --type app-image `
+            --name PrimexTestRunner `
+            --app-version $version `
+            --vendor "QC" `
+            --input test-runner-app/target/app `
+            --main-jar erp-test-runner-app.jar `
+            --main-class com.erp.runner.Launcher `
+            --java-options "-Dfile.encoding=UTF-8" `
+            --dest dist
+          Compress-Archive -Path dist/PrimexTestRunner -DestinationPath dist/PrimexTestRunner-portable.zip
+
+      # The installer needs the WiX Toolset; if it cannot be built the portable zip is still there.
+      - name: Installer (exe)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            choco install wixtoolset --version 3.14.1 -y --no-progress
+            $env:PATH += ";${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin"
+          }
+          jpackage --type exe `
+            --name PrimexTestRunner `
+            --app-version "1.0.${{ github.run_number }}" `
+            --vendor "QC" `
+            --app-image dist/PrimexTestRunner `
+            --win-menu --win-shortcut --win-per-user-install `
+            --dest dist/installer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrimexTestRunner-windows
+          path: |
+            dist/PrimexTestRunner-portable.zip
+            dist/installer/*.exe
+          if-no-files-found: error
